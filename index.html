@@ -1345,15 +1345,18 @@
     </div>
 
     <div id="secondary-dashboard-content">
-        <div class="card" style="margin-top: 25px; display: none;" id="trend-card">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; gap: 10px;">
-            <h3 style="margin: 0; display: flex; align-items: center; gap: 10px;">📈 總資產走勢 (Trend) <span id="trend-roi-badge" style="font-size: 13px; font-weight: normal; padding: 4px 8px; border-radius: 6px; display: none;"></span></h3>
-            <div style="display: flex; gap: 8px;">
+        <div class="card" style="margin-top: 25px; display: none; min-width: 0; box-sizing: border-box;" id="trend-card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 10px; min-width: 0;">
+            <h3 style="margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; max-width: 100%;">📈 總資產走勢 (Trend) <span id="trend-roi-badge" style="font-size: 13px; font-weight: normal; padding: 4px 8px; border-radius: 6px; display: none;"></span></h3>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                <select id="trend-coin-overlay" onchange="onTrendCoinOverlayChange()" title="選擇疊加於右 Y 軸之加密貨幣歷史幣價與買賣點" style="display: none; padding: 6px 10px; font-size: 13px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-btn); color: var(--text-primary); outline: none; cursor: pointer;">
+                    <option value="NONE">📊 僅看總資產</option>
+                </select>
                 <div style="position: relative;" id="custom-legend-container">
                     <button onclick="toggleLegendMenu()" style="padding: 6px 10px; font-size: 13px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-btn); color: var(--text-primary); cursor: pointer; display: flex; align-items: center; gap: 6px;">
                         👁️ 圖層
                     </button>
-                    <div id="legend-dropdown" style="display: none; position: absolute; right: 0; top: 100%; margin-top: 5px; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 6px; padding: 12px; min-width: 180px; z-index: 1000; box-shadow: var(--card-shadow);">
+                    <div id="legend-dropdown" style="display: none; position: absolute; right: 0; top: 100%; margin-top: 5px; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 6px; padding: 12px; min-width: 195px; z-index: 1000; box-shadow: var(--card-shadow);">
                         <!-- Legend items injected via JS -->
                     </div>
                 </div>
@@ -1368,7 +1371,8 @@
                 </select>
             </div>
         </div>
-        <div style="width: 100%; height: 280px;">
+        <div id="trend-overlay-status" style="display: none; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 12px; color: var(--text-muted); padding: 6px 10px; margin-bottom: 10px; border-radius: 6px; background: var(--bg-btn); border: 1px solid var(--border-subtle);"></div>
+        <div style="width: 100%; min-width: 0; height: 280px; position: relative;">
             <canvas id="trendChart"></canvas>
         </div>
     </div>
@@ -3416,6 +3420,7 @@
         let showCashInValueChart = localStorage.getItem('wealthShowCashInVal') ? JSON.parse(localStorage.getItem('wealthShowCashInVal')) : true;
         let showCashInCostChart = localStorage.getItem('wealthShowCashInCost') ? JSON.parse(localStorage.getItem('wealthShowCashInCost')) : true;
         let trendRoiMode = localStorage.getItem('wealthTrendRoiMode') || 'unrealized';
+        let trendCoinOverlay = localStorage.getItem(getScopedStorageKey('wealthTrendCoinOverlay')) || 'NONE';
         let wealthPwd = localStorage.getItem('wealthPwd') || '';
         let isAuthenticated = false;
         let isVerifyingAuth = false;
@@ -3506,6 +3511,7 @@
             showCashInValueChart = localStorage.getItem(getScopedStorageKey('wealthShowCashInVal')) ? JSON.parse(localStorage.getItem(getScopedStorageKey('wealthShowCashInVal'))) : true;
             showCashInCostChart = localStorage.getItem(getScopedStorageKey('wealthShowCashInCost')) ? JSON.parse(localStorage.getItem(getScopedStorageKey('wealthShowCashInCost'))) : true;
             trendRoiMode = localStorage.getItem(getScopedStorageKey('wealthTrendRoiMode')) || 'unrealized';
+            trendCoinOverlay = localStorage.getItem(getScopedStorageKey('wealthTrendCoinOverlay')) || 'NONE';
             currentAppMode = localStorage.getItem(getScopedStorageKey('wealthAppMode')) || 'investment';
             currentTab = localStorage.getItem(getScopedStorageKey('wealthLastTab')) || 'crypto';
             expensePeriodType = localStorage.getItem(getScopedStorageKey('wealthExpensePeriod')) || 'month';
@@ -3988,7 +3994,8 @@
             const formCard = document.getElementById('form-card');
             
             const trendCard = document.getElementById('trend-card');
-            if (trendCard) trendCard.style.display = snapshots.length > 0 ? 'block' : 'none';
+            const hasCryptoTradesForTrend = currentTab === 'crypto' && trades.some(t => t.category === 'crypto');
+            if (trendCard) trendCard.style.display = (snapshots.length > 0 || hasCryptoTradesForTrend) ? 'block' : 'none';
             
             if (currentTab === 'simulator') {
                 document.getElementById('main-dashboard-grid').style.display = 'none';
@@ -5063,7 +5070,8 @@
             document.getElementById('cost-center-main').innerText = formatMoney(displayCostVal, 2, totalCurrency);
             document.getElementById('cost-center-alt').innerText = `(≈ ${totalCurrency === 'TWD' ? formatMoney(displayCostVal / currentExchangeRate, 2, 'USD') : formatMoney(displayCostVal * currentExchangeRate, 2, 'TWD')})`;
 
-            if (snapshots.length > 0) {
+            const hasCryptoTradesForTrend = currentTab === 'crypto' && trades.some(t => t.category === 'crypto');
+            if (snapshots.length > 0 || hasCryptoTradesForTrend) {
                 document.getElementById('trend-card').style.display = 'block';
                 updateTrendChart();
             } else {
@@ -5071,25 +5079,561 @@
             }
         }
 
-        function updateTrendChart() {
-            let globalCurrency = tabCurrencies[currentTab]; 
-            let chartCurrency = (globalCurrency === 'USD') ? 'USD' : 'TWD'; 
-            
-            if (trendChartInstance) trendChartInstance.destroy();
-            const ctx = document.getElementById('trendChart').getContext('2d');
+        const cryptoKlineCache = {};
+        let trendOverlayFetchSeq = 0;
 
-            let sortedSnaps = [...snapshots].sort((a,b) => new Date(a.date) - new Date(b.date));
+        function parseTrendTimestamp(dateStr) {
+            if (!dateStr) return NaN;
+            let t = new Date(dateStr).getTime();
+            if (!isNaN(t)) return t;
+            const norm = String(dateStr).trim().replace(/\//g, '-').replace(' ', 'T');
+            return new Date(norm).getTime();
+        }
+
+        function getCryptoPrecision(coin) {
+            if (coin === 'NIGHT') return 5;
+            if (coin === 'BTC' || coin === 'ETH') return 2;
+            const ref = priceCache[coin];
+            if (typeof ref === 'number' && ref > 0) {
+                if (ref < 0.05) return 5;
+                if (ref < 1) return 4;
+                if (ref >= 100) return 2;
+            }
+            return 4;
+        }
+
+        function getCryptoHoldingsSummary(coin) {
+            const coinTrades = trades
+                .filter(t => t.category === 'crypto' && t.coin === coin)
+                .sort((a, b) => parseTrendTimestamp(a.date) - parseTrendTimestamp(b.date));
+            let qty = 0;
+            let cost = 0;
+            coinTrades.forEach(t => {
+                const amt = parseFloat(t.amount) || 0;
+                const price = parseFloat(t.price) || 0;
+                if (t.type === 'buy') {
+                    qty += amt;
+                    cost += amt * price;
+                } else if (t.type === 'sell') {
+                    if (qty > 0) {
+                        const avgCost = cost / qty;
+                        const sellAmt = Math.min(amt, qty);
+                        qty -= sellAmt;
+                        cost -= sellAmt * avgCost;
+                    }
+                }
+            });
+            return {
+                qty,
+                cost,
+                avgCost: qty > 0.000001 ? (cost / qty) : 0,
+                trades: coinTrades
+            };
+        }
+
+        function populateTrendCoinOverlaySelect() {
+            const sel = document.getElementById('trend-coin-overlay');
+            if (!sel) return;
+
+            if (currentTab !== 'crypto') {
+                sel.style.display = 'none';
+                const statusEl = document.getElementById('trend-overlay-status');
+                if (statusEl) statusEl.style.display = 'none';
+                return 'NONE';
+            }
+
+            sel.style.display = 'inline-block';
+            const cashLabels = new Set(['現金', '美金', 'USDT/USDC', '現金與穩定幣']);
+            const tradeCoins = [...new Set(
+                trades
+                    .filter(t => t.category === 'crypto' && t.coin && !cashLabels.has(t.coin))
+                    .map(t => t.coin)
+            )];
+
+            const availableCoins = [...tradeCoins];
+            const customTickers = JSON.parse(localStorage.getItem(getScopedStorageKey('wealthCustomTickers'))) || {};
+            if (Array.isArray(customTickers.crypto)) {
+                customTickers.crypto.forEach(c => {
+                    if (c && !cashLabels.has(c) && !availableCoins.includes(c)) availableCoins.push(c);
+                });
+            }
+            if (!isTestMode && Array.isArray(categoryOptions.crypto)) {
+                categoryOptions.crypto.forEach(opt => {
+                    if (opt.value && !availableCoins.includes(opt.value) && tradeCoins.length === 0) {
+                        availableCoins.push(opt.value);
+                    }
+                });
+            }
+
+            let html = `<option value="NONE">📊 僅看總資產（不疊加）</option>`;
+            availableCoins.forEach(c => {
+                const labelName = isPrivacyMode ? getCoinAnonName(c) : c;
+                html += `<option value="${c}">🪙 疊加：${labelName}</option>`;
+            });
+            sel.innerHTML = html;
+
+            if (trendCoinOverlay !== 'NONE' && availableCoins.includes(trendCoinOverlay)) {
+                sel.value = trendCoinOverlay;
+            } else {
+                sel.value = 'NONE';
+            }
+            return sel.value;
+        }
+
+        function onTrendCoinOverlayChange() {
+            const sel = document.getElementById('trend-coin-overlay');
+            if (!sel) return;
+            trendCoinOverlay = sel.value || 'NONE';
+            localStorage.setItem(getScopedStorageKey('wealthTrendCoinOverlay'), trendCoinOverlay);
+
+            if (trendCoinOverlay !== 'NONE') {
+                const legendKey = getScopedStorageKey('wealthTrendLegend_' + currentTab);
+                try {
+                    const hiddenState = JSON.parse(localStorage.getItem(legendKey)) || {};
+                    const displayCoin = isPrivacyMode ? getCoinAnonName(trendCoinOverlay) : trendCoinOverlay;
+                    delete hiddenState[`${trendCoinOverlay} 幣價 (USD)`];
+                    delete hiddenState[`${displayCoin} 幣價 (USD)`];
+                    localStorage.setItem(legendKey, JSON.stringify(hiddenState));
+                } catch (e) {}
+            }
+            updateTrendChart();
+        }
+
+        function buildTradeFallbackSeries(coin, startMs, endMs) {
+            const pts = trades
+                .filter(t => t.category === 'crypto' && t.coin === coin && parseFloat(t.price) > 0)
+                .map(t => ({ ts: parseTrendTimestamp(t.date), price: parseFloat(t.price) }))
+                .filter(p => !isNaN(p.ts) && !isNaN(p.price))
+                .sort((a, b) => a.ts - b.ts);
+
+            const liveP = priceCache[coin];
+            const nowTs = Math.max(endMs, Date.now());
+            if (typeof liveP === 'number' && liveP > 0) {
+                pts.push({ ts: nowTs, price: liveP });
+            }
+
+            if (pts.length === 0) return [];
+            if (pts.length === 1) {
+                return [
+                    { ts: Math.min(startMs, pts[0].ts), price: pts[0].price },
+                    { ts: nowTs, price: pts[0].price }
+                ];
+            }
+            if (pts[0].ts > startMs) {
+                pts.unshift({ ts: startMs, price: pts[0].price });
+            }
+            if (pts[pts.length - 1].ts < endMs) {
+                pts.push({ ts: endMs, price: pts[pts.length - 1].price });
+            }
+            return pts;
+        }
+
+        async function fetchBinanceKlines(coin, interval, startMs, endMs) {
+            const hosts = ['https://api.binance.com', 'https://data-api.binance.vision'];
+            const quotes = ['USDT', 'USDC'];
+            const intervalMsMap = { '1h': 3600000, '4h': 14400000, '1d': 86400000 };
+            const stepMs = intervalMsMap[interval] || 86400000;
+
+            for (const quote of quotes) {
+                const symbol = `${coin}${quote}`;
+                let cursor = startMs;
+                const collected = [];
+                let symbolRejected = false;
+
+                for (let page = 0; page < 3 && cursor < endMs; page++) {
+                    let pageData = null;
+                    for (const host of hosts) {
+                        const url = `${host}/api/v3/klines?symbol=${encodeURIComponent(symbol)}&interval=${interval}&startTime=${Math.floor(cursor)}&endTime=${Math.floor(endMs)}&limit=1000`;
+                        try {
+                            const res = await fetch(url);
+                            const json = await res.json();
+                            if (Array.isArray(json)) {
+                                pageData = json;
+                                break;
+                            }
+                            if (json && json.code && json.code < 0) {
+                                symbolRejected = true;
+                                break;
+                            }
+                        } catch (e) {
+                            // Try mirror host if primary host blocked by CORS/network
+                        }
+                    }
+
+                    if (symbolRejected || !Array.isArray(pageData) || pageData.length === 0) {
+                        break;
+                    }
+                    pageData.forEach(k => {
+                        const ts = Number(k[0]);
+                        const close = parseFloat(k[4]);
+                        if (!isNaN(ts) && !isNaN(close)) collected.push({ ts, price: close });
+                    });
+                    if (pageData.length < 1000) break;
+                    cursor = Number(pageData[pageData.length - 1][0]) + stepMs;
+                }
+
+                if (collected.length > 0) {
+                    return collected;
+                }
+            }
+            return null;
+        }
+
+        async function fetchCoinGeckoHistory(coin, startMs, endMs) {
+            const cgId = apiIds[coin];
+            if (!cgId) return null;
+            const fromSec = Math.floor(startMs / 1000);
+            const toSec = Math.ceil(endMs / 1000);
+            const url = `https://api.coingecko.com/api/v3/coins/${encodeURIComponent(cgId)}/market_chart/range?vs_currency=usd&from=${fromSec}&to=${toSec}`;
+            try {
+                const res = await fetch(url);
+                if (!res.ok) return null;
+                const json = await res.json();
+                if (json && Array.isArray(json.prices) && json.prices.length > 0) {
+                    return json.prices
+                        .map(p => ({ ts: Number(p[0]), price: parseFloat(p[1]) }))
+                        .filter(p => !isNaN(p.ts) && !isNaN(p.price))
+                        .sort((a, b) => a.ts - b.ts);
+                }
+            } catch (e) {}
+            return null;
+        }
+
+        function getCachedCoinPrices(coin, startMs, endMs) {
+            const spanDays = Math.max(0, (endMs - startMs) / 86400000);
+            const interval = spanDays <= 35 ? '1h' : (spanDays <= 150 ? '4h' : '1d');
+            const bucketUnit = interval === '1d' ? 86400000 : 3600000;
+            const bStart = Math.floor(startMs / bucketUnit) * bucketUnit;
+            const bEnd = Math.ceil(endMs / bucketUnit) * bucketUnit;
+            const cacheKey = `${coin}_${interval}_${bStart}_${bEnd}`;
+            return { interval, bStart, bEnd, cacheKey, cached: cryptoKlineCache[cacheKey] || null };
+        }
+
+        async function fetchCoinHistoricalPrices(coin, startMs, endMs) {
+            if (isTestMode) {
+                return { points: buildTradeFallbackSeries(coin, startMs, endMs), source: 'sandbox' };
+            }
+
+            const { interval, bStart, bEnd, cacheKey, cached } = getCachedCoinPrices(coin, startMs, endMs);
+            if (cached) return cached;
+
+            const binancePts = await fetchBinanceKlines(coin, interval, bStart, bEnd);
+            if (binancePts && binancePts.length > 0) {
+                const result = { points: binancePts, source: 'binance' };
+                cryptoKlineCache[cacheKey] = result;
+                return result;
+            }
+
+            const cgPts = await fetchCoinGeckoHistory(coin, bStart, bEnd);
+            if (cgPts && cgPts.length > 0) {
+                const result = { points: cgPts, source: 'coingecko' };
+                cryptoKlineCache[cacheKey] = result;
+                return result;
+            }
+
+            return { points: buildTradeFallbackSeries(coin, startMs, endMs), source: 'fallback' };
+        }
+
+        function getSnapshotLookupTs(pts, rawTs, isBackfill) {
+            if (!isBackfill || !Array.isArray(pts) || pts.length < 2) return rawTs;
+            return (pts[1].ts - pts[0].ts) >= 72000000 ? (rawTs - 43200000) : rawTs;
+        }
+
+        function alignPricesToSnapshots(sortedSnaps, pricePoints, coin, isInterpolated = false) {
+            if (!Array.isArray(sortedSnaps) || sortedSnaps.length === 0) return [];
+            if (!Array.isArray(pricePoints) || pricePoints.length === 0) return sortedSnaps.map(() => null);
+
+            const pts = [...pricePoints].sort((a, b) => a.ts - b.ts);
+            let pIdx = 0;
+
+            const aligned = sortedSnaps.map(s => {
+                const rawTs = parseTrendTimestamp(s.date);
+                if (isNaN(rawTs)) return pts[pIdx].price;
+                const sTs = isInterpolated ? rawTs : getSnapshotLookupTs(pts, rawTs, !!s._isBackfill);
+
+                while (pIdx + 1 < pts.length && pts[pIdx + 1].ts <= sTs) {
+                    pIdx++;
+                }
+
+                if (isInterpolated && pIdx + 1 < pts.length && sTs > pts[pIdx].ts && sTs < pts[pIdx + 1].ts) {
+                    const span = pts[pIdx + 1].ts - pts[pIdx].ts;
+                    const ratio = span > 0 ? (sTs - pts[pIdx].ts) / span : 0;
+                    return pts[pIdx].price + (pts[pIdx + 1].price - pts[pIdx].price) * ratio;
+                }
+
+                if (pIdx + 1 < pts.length) {
+                    const diffCurr = Math.abs(sTs - pts[pIdx].ts);
+                    const diffNext = Math.abs(pts[pIdx + 1].ts - sTs);
+                    return diffNext < diffCurr ? pts[pIdx + 1].price : pts[pIdx].price;
+                }
+                return pts[pIdx].price;
+            });
+
+            if (typeof priceCache[coin] === 'number' && priceCache[coin] > 0 && aligned.length > 0) {
+                aligned[aligned.length - 1] = priceCache[coin];
+            }
+            return aligned;
+        }
+
+        function buildSyntheticCryptoSnapshots() {
+            const cryptoTrades = trades
+                .filter(t => t.category === 'crypto')
+                .sort((a, b) => parseTrendTimestamp(a.date) - parseTrendTimestamp(b.date));
+            if (cryptoTrades.length === 0) return [];
+
+            const timeSet = [];
+            cryptoTrades.forEach(t => {
+                const ts = parseTrendTimestamp(t.date);
+                if (!isNaN(ts)) timeSet.push({ ts, dateStr: t.date });
+            });
+            const nowTs = Date.now();
+            if (timeSet.length === 1 && nowTs - timeSet[timeSet.length - 1].ts <= 60000) {
+                const endTs = Math.max(nowTs, timeSet[0].ts + 60000);
+                timeSet.push({ ts: endTs, dateStr: new Date(endTs).toISOString() });
+            } else if (timeSet.length === 0 || nowTs - timeSet[timeSet.length - 1].ts > 60000) {
+                timeSet.push({ ts: nowTs, dateStr: new Date(nowTs).toISOString() });
+            }
+
+            const hold = {};
+            let tIdx = 0;
+            const out = [];
+
+            timeSet.forEach(pt => {
+                while (tIdx < cryptoTrades.length && parseTrendTimestamp(cryptoTrades[tIdx].date) <= pt.ts) {
+                    const t = cryptoTrades[tIdx];
+                    if (!hold[t.coin]) hold[t.coin] = { amt: 0, lastPrice: t.price };
+                    if (t.type === 'buy') hold[t.coin].amt += t.amount;
+                    else hold[t.coin].amt = Math.max(0, hold[t.coin].amt - t.amount);
+                    hold[t.coin].lastPrice = t.price;
+                    tIdx++;
+                }
+
+                let cryptoUSD = stableCoinUSD;
+                const isLast = pt.ts === timeSet[timeSet.length - 1].ts;
+                Object.keys(hold).forEach(c => {
+                    if (hold[c].amt > 0) {
+                        const px = (isLast && typeof priceCache[c] === 'number') ? priceCache[c] : hold[c].lastPrice;
+                        cryptoUSD += hold[c].amt * px;
+                    }
+                });
+
+                out.push({
+                    date: pt.dateStr,
+                    total_usd: cryptoUSD + cashUSD + (cashTWD / currentExchangeRate),
+                    total_twd: (cryptoUSD + cashUSD) * currentExchangeRate + cashTWD,
+                    crypto_usd: cryptoUSD,
+                    crypto_twd: cryptoUSD * currentExchangeRate,
+                    tw_stock_usd: 0,
+                    tw_stock_twd: 0,
+                    us_stock_usd: cashUSD,
+                    us_stock_twd: cashUSD * currentExchangeRate
+                });
+            });
+            return out;
+        }
+
+        const cryptoBackfillCache = {};
+
+        function getPreSnapshotBackfillSignature(realSnaps) {
+            if (!Array.isArray(realSnaps) || realSnaps.length === 0) return null;
+            const firstSnapTs = parseTrendTimestamp(realSnaps[0].date);
+            if (isNaN(firstSnapTs)) return null;
+
+            const cashLabels = new Set(['現金', '美金', 'USDT/USDC', '現金與穩定幣']);
+            const earlyTrades = trades
+                .filter(t => t.category === 'crypto' && t.coin && !cashLabels.has(t.coin))
+                .map(t => ({ t, ts: parseTrendTimestamp(t.date) }))
+                .filter(x => !isNaN(x.ts) && x.ts < firstSnapTs)
+                .sort((a, b) => a.ts - b.ts);
+
+            if (earlyTrades.length === 0) return null;
+
+            const sig = [
+                isTestMode ? 'test' : 'prod',
+                firstSnapTs,
+                earlyTrades.map(({ t }) => `${t.id}:${t.date}:${t.type}:${t.coin}:${t.amount}:${t.price}`).join(';')
+            ].join('|');
+
+            return { sig, firstSnapTs, earlyTrades };
+        }
+
+        function findNearestHistoricalPrice(pts, targetTs, fallbackPrice) {
+            if (!Array.isArray(pts) || pts.length === 0) return fallbackPrice;
+            let lo = 0;
+            let hi = pts.length - 1;
+            while (lo < hi) {
+                const mid = (lo + hi) >> 1;
+                if (pts[mid].ts < targetTs) lo = mid + 1;
+                else hi = mid;
+            }
+            let bestIdx = lo;
+            if (lo > 0 && Math.abs(pts[lo - 1].ts - targetTs) <= Math.abs(pts[lo].ts - targetTs)) {
+                bestIdx = lo - 1;
+            }
+            return pts[bestIdx].price;
+        }
+
+        async function buildPreSnapshotCryptoBackfill(realSnaps) {
+            const info = getPreSnapshotBackfillSignature(realSnaps);
+            if (!info) return [];
+
+            const { sig, firstSnapTs, earlyTrades } = info;
+            if (cryptoBackfillCache[sig]) return cryptoBackfillCache[sig];
+
+            const firstTradeTs = earlyTrades[0].ts;
+            const earlyCoins = [...new Set(earlyTrades.map(x => x.t.coin))];
+
+            const priceResults = await Promise.all(
+                earlyCoins.map(c => fetchCoinHistoricalPrices(c, firstTradeTs - 86400000, firstSnapTs))
+            );
+            const coinPriceMap = {};
+            earlyCoins.forEach((c, idx) => {
+                const res = priceResults[idx];
+                const pts = (res && Array.isArray(res.points)) ? [...res.points].sort((a, b) => a.ts - b.ts) : [];
+                coinPriceMap[c] = pts;
+            });
+
+            // Build daily end-of-day timeline strictly before firstSnapTs
+            const dayPoints = [];
+            const startDay = new Date(firstTradeTs);
+            startDay.setHours(0, 0, 0, 0);
+            let cursorMs = startDay.getTime();
+
+            while (cursorMs < firstSnapTs) {
+                const endOfDay = cursorMs + 86340000; // 23:59 local time
+                if (endOfDay < firstSnapTs) {
+                    dayPoints.push(endOfDay);
+                } else if (firstTradeTs < firstSnapTs - 300000 && dayPoints.length === 0) {
+                    dayPoints.push(firstTradeTs);
+                }
+                cursorMs += 86400000;
+            }
+
+            if (dayPoints.length === 0) {
+                cryptoBackfillCache[sig] = [];
+                return [];
+            }
+
+            const firstSnap = realSnaps[0];
+            const refExRate = (firstSnap && firstSnap.total_usd > 0 && firstSnap.total_twd > 0)
+                ? (firstSnap.total_twd / firstSnap.total_usd)
+                : currentExchangeRate;
+
+            const hold = {};
+            let tIdx = 0;
+            const backfillSnaps = [];
+
+            dayPoints.forEach(dayTs => {
+                while (tIdx < earlyTrades.length && earlyTrades[tIdx].ts <= dayTs) {
+                    const t = earlyTrades[tIdx].t;
+                    const amt = parseFloat(t.amount) || 0;
+                    const px = parseFloat(t.price) || 0;
+                    if (!hold[t.coin]) hold[t.coin] = { amt: 0, lastPrice: px };
+                    if (t.type === 'buy') {
+                        hold[t.coin].amt += amt;
+                    } else if (t.type === 'sell') {
+                        hold[t.coin].amt = Math.max(0, hold[t.coin].amt - amt);
+                    }
+                    if (px > 0) hold[t.coin].lastPrice = px;
+                    tIdx++;
+                }
+
+                let cryptoUSD = 0;
+                Object.keys(hold).forEach(c => {
+                    if (hold[c].amt > 0.000001) {
+                        const ptsC = coinPriceMap[c];
+                        const lookupTs = getSnapshotLookupTs(ptsC, dayTs, true);
+                        const px = findNearestHistoricalPrice(ptsC, lookupTs, hold[c].lastPrice);
+                        cryptoUSD += hold[c].amt * (px || 0);
+                    }
+                });
+
+                backfillSnaps.push({
+                    date: new Date(dayTs).toISOString(),
+                    _isBackfill: true,
+                    total_usd: cryptoUSD,
+                    total_twd: cryptoUSD * refExRate,
+                    crypto_usd: cryptoUSD,
+                    crypto_twd: cryptoUSD * refExRate,
+                    tw_stock_usd: 0,
+                    tw_stock_twd: 0,
+                    us_stock_usd: 0,
+                    us_stock_twd: 0
+                });
+            });
+
+            cryptoBackfillCache[sig] = backfillSnaps;
+            return backfillSnaps;
+        }
+
+        function updateTrendOverlayStatusBar(statusEl, state) {
+            if (!statusEl) return;
+            if (!state || state.hidden) {
+                statusEl.style.display = 'none';
+                statusEl.innerHTML = '';
+                return;
+            }
+            statusEl.style.display = 'flex';
+            if (state.loading) {
+                statusEl.innerHTML = `<span>⏳ 正在載入 <strong>${state.displayCoin}</strong> 歷史幣價曲線...</span><span style="opacity:0.75;">Binance / CoinGecko</span>`;
+                return;
+            }
+
+            const sourceTagMap = {
+                binance: '🟢 行情來源：Binance K 線',
+                coingecko: '🟢 行情來源：CoinGecko',
+                fallback: '⚠️ 查無公開行情對，改以成交價與即時價連線',
+                sandbox: '🧪 測試模式：依測試成交價與模擬市價連線'
+            };
+            const sourceText = sourceTagMap[state.source] || '';
+            const prec = getCryptoPrecision(state.coin);
+            const curText = (typeof state.latestPrice === 'number' && state.latestPrice > 0)
+                ? `即時價 ${formatPrice(state.latestPrice, prec, 'USD')}`
+                : '';
+
+            let avgText = '';
+            if (state.qty > 0.000001 && state.avgCost > 0) {
+                if (isPrivacyMode) {
+                    avgText = `持倉均價 $ ****`;
+                } else {
+                    const roi = (typeof state.latestPrice === 'number' && state.latestPrice > 0)
+                        ? ((state.latestPrice - state.avgCost) / state.avgCost) * 100
+                        : null;
+                    const roiStr = roi !== null ? ` (${roi >= 0 ? '+' : ''}${roi.toFixed(1)}%)` : '';
+                    avgText = `持倉均價 ${formatPrice(state.avgCost, prec, 'USD')}${roiStr}`;
+                }
+            }
+
+            const metrics = [avgText, curText].filter(Boolean).join(' ｜ ');
+            statusEl.innerHTML = `<span><strong>${state.displayCoin}</strong> ${metrics}</span><span>${sourceText}</span>`;
+        }
+
+        async function updateTrendChart() {
+            const reqSeq = ++trendOverlayFetchSeq;
+            const reqTab = currentTab;
+            const reqEpoch = authSessionEpoch;
+
+            let globalCurrency = tabCurrencies[reqTab]; 
+            let chartCurrency = (globalCurrency === 'USD') ? 'USD' : 'TWD'; 
+
+            const selectedOverlayCoin = populateTrendCoinOverlaySelect();
+            const isOverlayActive = (reqTab === 'crypto' && selectedOverlayCoin !== 'NONE');
+            const statusEl = document.getElementById('trend-overlay-status');
+
+            let sortedSnaps = snapshots.length > 0
+                ? [...snapshots].sort((a,b) => parseTrendTimestamp(a.date) - parseTrendTimestamp(b.date))
+                : (reqTab === 'crypto' ? buildSyntheticCryptoSnapshots() : []);
 
             const timeFilterEl = document.getElementById('trend-time-filter');
             const filterValue = timeFilterEl ? timeFilterEl.value : 'all';
 
             let savedFilters = JSON.parse(localStorage.getItem(getScopedStorageKey('wealthTrendFilters'))) || {};
-            savedFilters[currentTab] = filterValue;
+            savedFilters[reqTab] = filterValue;
             localStorage.setItem(getScopedStorageKey('wealthTrendFilters'), JSON.stringify(savedFilters));
 
+            let cutoffTime = 0;
             if (filterValue !== 'all' && sortedSnaps.length > 0) {
-                const latestDate = new Date(sortedSnaps[sortedSnaps.length - 1].date);
-                let cutoffTime = 0;
+                const latestDate = new Date(parseTrendTimestamp(sortedSnaps[sortedSnaps.length - 1].date));
 
                 if (filterValue === '1d') {
                     cutoffTime = latestDate.getTime() - (24 * 60 * 60 * 1000); 
@@ -5104,23 +5648,94 @@
                 } else if (filterValue === '1y') {
                     cutoffTime = latestDate.getTime() - (365 * 24 * 60 * 60 * 1000); 
                 }
-
-                sortedSnaps = sortedSnaps.filter(s => new Date(s.date).getTime() >= cutoffTime);
             }
 
-            let labels = sortedSnaps.map(s => {
-                let d = new Date(s.date);
-                return `${d.getMonth()+1}/${d.getDate()} ${d.getHours().toString().padStart(2, '0')}:00`;
-            });
+            if (reqTab === 'crypto' && snapshots.length > 0 && sortedSnaps.length > 0) {
+                const firstRealTs = parseTrendTimestamp(sortedSnaps[0].date);
+                const needsBackfill = (filterValue === 'all') || (cutoffTime < firstRealTs);
+                if (needsBackfill) {
+                    const bfInfo = getPreSnapshotBackfillSignature(sortedSnaps);
+                    if (bfInfo) {
+                        if (!cryptoBackfillCache[bfInfo.sig] && !isTestMode && statusEl) {
+                            statusEl.style.display = 'flex';
+                            statusEl.innerHTML = '<span>⏳ 正在依據歷史行情回推快照前走勢...</span><span style="opacity:0.75;">Binance / CoinGecko</span>';
+                        }
+                        const backfillSnaps = await buildPreSnapshotCryptoBackfill(sortedSnaps);
+                        if (reqSeq !== trendOverlayFetchSeq || currentTab !== reqTab || authSessionEpoch !== reqEpoch) {
+                            return;
+                        }
+                        if (backfillSnaps.length > 0) {
+                            sortedSnaps = [...backfillSnaps, ...sortedSnaps];
+                        }
+                    }
+                }
+            }
 
-            let sortedTrades = [...trades].sort((a,b) => new Date(a.date) - new Date(b.date));
+            if (filterValue !== 'all' && sortedSnaps.length > 0) {
+                sortedSnaps = sortedSnaps.filter(s => parseTrendTimestamp(s.date) >= cutoffTime);
+            }
+
+            let alignedCoinPrices = null;
+            let overlaySource = null;
+            let overlayHoldings = null;
+
+            if (isOverlayActive && sortedSnaps.length > 0) {
+                const displayCoin = isPrivacyMode ? getCoinAnonName(selectedOverlayCoin) : selectedOverlayCoin;
+                const startMs = parseTrendTimestamp(sortedSnaps[0].date) - 3600000;
+                const endMs = Math.max(parseTrendTimestamp(sortedSnaps[sortedSnaps.length - 1].date), Date.now());
+                const { cached } = getCachedCoinPrices(selectedOverlayCoin, startMs, endMs);
+
+                if (!cached && !isTestMode) {
+                    updateTrendOverlayStatusBar(statusEl, { loading: true, displayCoin });
+                }
+
+                const histRes = await fetchCoinHistoricalPrices(selectedOverlayCoin, startMs, endMs);
+                if (reqSeq !== trendOverlayFetchSeq || currentTab !== reqTab || authSessionEpoch !== reqEpoch) {
+                    return;
+                }
+
+                overlaySource = histRes.source;
+                const isInterp = (overlaySource === 'fallback' || overlaySource === 'sandbox');
+                alignedCoinPrices = alignPricesToSnapshots(sortedSnaps, histRes.points, selectedOverlayCoin, isInterp);
+                overlayHoldings = getCryptoHoldingsSummary(selectedOverlayCoin);
+
+                const validPrices = alignedCoinPrices.filter(v => typeof v === 'number' && !isNaN(v));
+                const latestCoinPrice = (typeof priceCache[selectedOverlayCoin] === 'number' && priceCache[selectedOverlayCoin] > 0)
+                    ? priceCache[selectedOverlayCoin]
+                    : (validPrices.length > 0 ? validPrices[validPrices.length - 1] : 0);
+
+                updateTrendOverlayStatusBar(statusEl, {
+                    loading: false,
+                    coin: selectedOverlayCoin,
+                    displayCoin,
+                    source: overlaySource,
+                    latestPrice: latestCoinPrice,
+                    qty: overlayHoldings.qty,
+                    avgCost: overlayHoldings.avgCost
+                });
+            } else {
+                updateTrendOverlayStatusBar(statusEl, { hidden: true });
+            }
+
+            if (trendChartInstance) trendChartInstance.destroy();
+            const ctx = document.getElementById('trendChart').getContext('2d');
+
+            const snapTimestamps = sortedSnaps.map(s => parseTrendTimestamp(s.date));
+            const validSnapTs = snapTimestamps.filter(ts => !isNaN(ts));
+            const xMin = validSnapTs.length > 0 ? Math.min(...validSnapTs) : undefined;
+            const xMax = validSnapTs.length > 0 ? Math.max(...validSnapTs) : undefined;
+            const xSpanDays = (xMin !== undefined && xMax !== undefined) ? ((xMax - xMin) / 86400000) : 0;
+            const spansMultipleYears = (xMin !== undefined && xMax !== undefined) && (new Date(xMin).getFullYear() !== new Date(xMax).getFullYear());
+            const toXY = (arr) => arr.map((v, i) => ({ x: snapTimestamps[i], y: v }));
+
+            let sortedTrades = [...trades].sort((a,b) => parseTrendTimestamp(a.date) - parseTrendTimestamp(b.date));
             let tradeIndex = 0;
             let histPortfolio = {};
 
             sortedSnaps.forEach(s => {
-                let sDate = new Date(s.date).getTime();
+                let sDate = parseTrendTimestamp(s.date);
                 
-                while(tradeIndex < sortedTrades.length && new Date(sortedTrades[tradeIndex].date).getTime() <= sDate) {
+                while(tradeIndex < sortedTrades.length && parseTrendTimestamp(sortedTrades[tradeIndex].date) <= sDate) {
                     let t = sortedTrades[tradeIndex];
                     if (!histPortfolio[t.coin]) histPortfolio[t.coin] = { amt: 0, cost: 0 };
                     
@@ -5160,8 +5775,9 @@
                 s.hist_cost_usd = histAssetCostUSD + impliedCashUSD + stableCoinUSD + cashUSD;
                 s.hist_cost_twd = s.hist_cost_usd * histExRate;
                 
-                s.hist_cost_crypto_usd = histCostCat.crypto_usd + stableCoinUSD;
-                s.hist_cost_crypto_twd = (histCostCat.crypto_usd + stableCoinUSD) * histExRate;
+                const snapStable = s._isBackfill ? 0 : stableCoinUSD;
+                s.hist_cost_crypto_usd = histCostCat.crypto_usd + snapStable;
+                s.hist_cost_crypto_twd = (histCostCat.crypto_usd + snapStable) * histExRate;
                 s.hist_cost_tw_stock_twd = histCostCat.tw_stock_twd;
                 s.hist_cost_tw_stock_usd = histCostCat.tw_stock_twd / histExRate;
                 s.hist_cost_us_stock_usd = histCostCat.us_stock_usd + cashUSD;
@@ -5177,13 +5793,13 @@
                     let assetKey = chartCurrency === 'USD' ? 'total_usd' : 'total_twd';
                     let costKey = chartCurrency === 'USD' ? 'hist_cost_usd' : 'hist_cost_twd';
                     
-                    if (currentTab === 'crypto') {
+                    if (reqTab === 'crypto') {
                         assetKey = chartCurrency === 'USD' ? 'crypto_usd' : 'crypto_twd';
                         costKey = chartCurrency === 'USD' ? 'hist_cost_crypto_usd' : 'hist_cost_crypto_twd';
-                    } else if (currentTab === 'tw_stock') {
+                    } else if (reqTab === 'tw_stock') {
                         assetKey = chartCurrency === 'USD' ? 'tw_stock_usd' : 'tw_stock_twd';
                         costKey = chartCurrency === 'USD' ? 'hist_cost_tw_stock_usd' : 'hist_cost_tw_stock_twd';
-                    } else if (currentTab === 'us_stock') {
+                    } else if (reqTab === 'us_stock') {
                         assetKey = chartCurrency === 'USD' ? 'us_stock_usd' : 'us_stock_twd';
                         costKey = chartCurrency === 'USD' ? 'hist_cost_us_stock_usd' : 'hist_cost_us_stock_twd';
                     }
@@ -5226,11 +5842,11 @@
                 if (badgeEl) badgeEl.style.display = 'none';
             }
 
-            let legendStorageKey = getScopedStorageKey('wealthTrendLegend_' + currentTab);
+            let legendStorageKey = getScopedStorageKey('wealthTrendLegend_' + reqTab);
             let hiddenState = JSON.parse(localStorage.getItem(legendStorageKey));
             if (!hiddenState) {
                 hiddenState = {};
-                if (currentTab === 'all') {
+                if (reqTab === 'all') {
                     hiddenState['現金'] = true;
                     hiddenState['台股'] = true;
                     hiddenState['美股'] = true;
@@ -5239,18 +5855,18 @@
             }
             let datasets = [];
 
-            if (currentTab === 'all') {
+            if (reqTab === 'all') {
                 datasets = [
                     {
                         label: '現金',
-                        data: sortedSnaps.map(s => {
+                        data: toXY(sortedSnaps.map(s => {
                             let total = chartCurrency === 'USD' ? s.total_usd : s.total_twd;
                             let crypto = chartCurrency === 'USD' ? s.crypto_usd : s.crypto_twd;
                             let tw = chartCurrency === 'USD' ? s.tw_stock_usd : s.tw_stock_twd;
                             let us = chartCurrency === 'USD' ? s.us_stock_usd : s.us_stock_twd;
                             let cashVal = total - crypto - tw - us;
                             return Math.round(cashVal * 100) / 100;
-                        }),
+                        })),
                         borderColor: '#3fb950', 
                         backgroundColor: 'rgba(63, 185, 80, 0.4)', 
                         borderWidth: 2,
@@ -5263,7 +5879,7 @@
                     },
                     {
                         label: '台股',
-                        data: sortedSnaps.map(s => chartCurrency === 'USD' ? s.tw_stock_usd : s.tw_stock_twd),
+                        data: toXY(sortedSnaps.map(s => chartCurrency === 'USD' ? s.tw_stock_usd : s.tw_stock_twd)),
                         borderColor: '#d32f2f',
                         backgroundColor: 'rgba(211, 47, 47, 0.4)', 
                         borderWidth: 2,
@@ -5276,7 +5892,7 @@
                     },
                     {
                         label: '美股',
-                        data: sortedSnaps.map(s => chartCurrency === 'USD' ? s.us_stock_usd : s.us_stock_twd),
+                        data: toXY(sortedSnaps.map(s => chartCurrency === 'USD' ? s.us_stock_usd : s.us_stock_twd)),
                         borderColor: '#1976d2',
                         backgroundColor: 'rgba(25, 118, 210, 0.4)', 
                         borderWidth: 2,
@@ -5289,7 +5905,7 @@
                     },
                     {
                         label: '加密貨幣',
-                        data: sortedSnaps.map(s => chartCurrency === 'USD' ? s.crypto_usd : s.crypto_twd),
+                        data: toXY(sortedSnaps.map(s => chartCurrency === 'USD' ? s.crypto_usd : s.crypto_twd)),
                         borderColor: '#f7931a',
                         backgroundColor: 'rgba(247, 147, 26, 0.4)', 
                         borderWidth: 2,
@@ -5302,7 +5918,7 @@
                     },
                     {
                         label: '累積投入本金',
-                        data: sortedSnaps.map(s => chartCurrency === 'USD' ? s.hist_cost_usd : s.hist_cost_twd),
+                        data: toXY(sortedSnaps.map(s => chartCurrency === 'USD' ? s.hist_cost_usd : s.hist_cost_twd)),
                         borderColor: currentTheme === 'solarized-light' ? '#586e75' : '#ffffff',
                         borderDash: [5, 5],
                         borderWidth: 2,
@@ -5316,7 +5932,7 @@
                     },
                     {
                         label: '總資產',
-                        data: sortedSnaps.map(s => chartCurrency === 'USD' ? s.total_usd : s.total_twd),
+                        data: toXY(sortedSnaps.map(s => chartCurrency === 'USD' ? s.total_usd : s.total_twd)),
                         borderColor: currentTheme === 'solarized-light' ? '#268bd2' : '#58a6ff',
                         borderWidth: 2,
                         fill: false,
@@ -5330,20 +5946,21 @@
                 ];
             } else {
                 let dataKey = '';
+                let costDataKey = '';
                 let chartLabel = '';
                 let chartColor = '#58a6ff'; 
 
-                if (currentTab === 'crypto') {
+                if (reqTab === 'crypto') {
                     dataKey = chartCurrency === 'USD' ? 'crypto_usd' : 'crypto_twd';
                     costDataKey = chartCurrency === 'USD' ? 'hist_cost_crypto_usd' : 'hist_cost_crypto_twd';
                     chartLabel = '加密貨幣走勢';
                     chartColor = '#f7931a'; 
-                } else if (currentTab === 'tw_stock') {
+                } else if (reqTab === 'tw_stock') {
                     dataKey = chartCurrency === 'USD' ? 'tw_stock_usd' : 'tw_stock_twd';
                     costDataKey = chartCurrency === 'USD' ? 'hist_cost_tw_stock_usd' : 'hist_cost_tw_stock_twd';
                     chartLabel = '台股走勢';
                     chartColor = '#d32f2f'; 
-                } else if (currentTab === 'us_stock') {
+                } else if (reqTab === 'us_stock') {
                     dataKey = chartCurrency === 'USD' ? 'us_stock_usd' : 'us_stock_twd';
                     costDataKey = chartCurrency === 'USD' ? 'hist_cost_us_stock_usd' : 'hist_cost_us_stock_twd';
                     chartLabel = '美股走勢';
@@ -5352,10 +5969,11 @@
 
                 datasets = [{
                     label: chartLabel,
-                    data: sortedSnaps.map(s => s[dataKey]),
+                    yAxisID: 'y',
+                    data: toXY(sortedSnaps.map(s => s[dataKey])),
                     borderColor: chartColor,
-                    backgroundColor: chartColor + '1A', 
-                    borderWidth: 2,
+                    backgroundColor: isOverlayActive ? (chartColor + '0D') : (chartColor + '1A'), 
+                    borderWidth: isOverlayActive ? 1.8 : 2,
                     fill: true,
                     tension: 0.2, 
                     pointBackgroundColor: chartColor,
@@ -5366,7 +5984,8 @@
                 },
                 {
                     label: '累積投入本金',
-                    data: sortedSnaps.map(s => s[costDataKey] || 0),
+                    yAxisID: 'y',
+                    data: toXY(sortedSnaps.map(s => s[costDataKey] || 0)),
                     borderColor: currentTheme === 'solarized-light' ? '#586e75' : '#ffffff',
                     borderDash: [5, 5],
                     borderWidth: 2,
@@ -5379,45 +5998,127 @@
                 }];
             }
 
+            const rawCoinColor = isOverlayActive ? (predefinedColors[selectedOverlayCoin] || '#58a6ff') : '#58a6ff';
+            const coinColor = (isOverlayActive && rawCoinColor.toLowerCase() === '#f7931a') ? (currentTheme === 'solarized-light' ? '#268bd2' : '#58a6ff') : rawCoinColor;
+            const coinPrecision = isOverlayActive ? getCryptoPrecision(selectedOverlayCoin) : 2;
+            const coinDisplayName = isOverlayActive ? (isPrivacyMode ? getCoinAnonName(selectedOverlayCoin) : selectedOverlayCoin) : '';
+
+            if (isOverlayActive && Array.isArray(alignedCoinPrices)) {
+                const coinPriceLabel = `${coinDisplayName} 幣價 (USD)`;
+                datasets.push({
+                    label: coinPriceLabel,
+                    yAxisID: 'yPrice',
+                    isCoinPrice: true,
+                    data: toXY(alignedCoinPrices),
+                    borderColor: coinColor,
+                    backgroundColor: coinColor + '18',
+                    borderWidth: 2.5,
+                    fill: false,
+                    tension: 0.18,
+                    spanGaps: true,
+                    pointRadius: 0,
+                    pointHoverRadius: 4,
+                    order: 0,
+                    hidden: hiddenState[coinPriceLabel] === true
+                });
+
+                if (!isPrivacyMode && overlayHoldings && overlayHoldings.qty > 0.000001 && overlayHoldings.avgCost > 0) {
+                    datasets.push({
+                        label: '持倉均價線',
+                        yAxisID: 'yPrice',
+                        isAvgCost: true,
+                        data: toXY(sortedSnaps.map(() => overlayHoldings.avgCost)),
+                        borderColor: currentTheme === 'solarized-light' ? '#657b83' : '#8b949e',
+                        borderDash: [5, 4],
+                        borderWidth: 1.5,
+                        fill: false,
+                        pointRadius: 0,
+                        pointHoverRadius: 0,
+                        order: 0,
+                        hidden: hiddenState['持倉均價線'] === true
+                    });
+                }
+            }
+
             let tradeDetails = new Array(sortedSnaps.length).fill(null);
 
             let scatterTrades = [...trades];
-            if (currentTab !== 'all') scatterTrades = scatterTrades.filter(t => t.category === currentTab);
-            
+            if (reqTab !== 'all') scatterTrades = scatterTrades.filter(t => t.category === reqTab);
+            if (isOverlayActive) scatterTrades = scatterTrades.filter(t => t.coin === selectedOverlayCoin);
 
             if (sortedSnaps.length > 0) {
-                let firstSnapTime = new Date(sortedSnaps[0].date).getTime();
-                scatterTrades = scatterTrades.filter(t => new Date(t.date).getTime() >= firstSnapTime - (24 * 60 * 60 * 1000));
+                let firstSnapTime = parseTrendTimestamp(sortedSnaps[0].date);
+                scatterTrades = scatterTrades.filter(t => parseTrendTimestamp(t.date) >= firstSnapTime - (24 * 60 * 60 * 1000));
             }
 
+            const validAligned = isOverlayActive && Array.isArray(alignedCoinPrices)
+                ? alignedCoinPrices.filter(v => typeof v === 'number' && !isNaN(v))
+                : [];
+            const refLatestCoinPrice = (isOverlayActive && typeof priceCache[selectedOverlayCoin] === 'number' && priceCache[selectedOverlayCoin] > 0)
+                ? priceCache[selectedOverlayCoin]
+                : (validAligned.length > 0 ? validAligned[validAligned.length - 1] : 0);
+
             scatterTrades.forEach(t => {
-                let tTime = new Date(t.date).getTime();
+                let tTime = parseTrendTimestamp(t.date);
                 let closestIdx = 0;
                 let minDiff = Infinity;
                 sortedSnaps.forEach((s, idx) => {
-                    let diff = Math.abs(new Date(s.date).getTime() - tTime);
+                    let diff = Math.abs(parseTrendTimestamp(s.date) - tTime);
                     if (diff < minDiff) { minDiff = diff; closestIdx = idx; }
                 });
 
                 if (closestIdx >= 0 && closestIdx < sortedSnaps.length) {
                     t._closestIdx = closestIdx;
 
-                    let str = `${t.type === 'buy' ? '🟢' : '🔴'} ${t.type === 'buy' ? '買入' : '賣出'} ${isPrivacyMode ? '****' : t.amount} ${isPrivacyMode ? getCoinAnonName(t.coin) : t.coin} @ ${isPrivacyMode ? '****' : t.price}`;
+                    const dispCoin = isPrivacyMode ? getCoinAnonName(t.coin) : t.coin;
+                    let str = `${t.type === 'buy' ? '🟢 買入' : '🔴 賣出'} ${isPrivacyMode ? '****' : t.amount} ${dispCoin} @ ${isPrivacyMode ? '****' : formatPrice(t.price, coinPrecision, 'USD')}`;
+                    if (isOverlayActive && refLatestCoinPrice > 0 && t.price > 0 && !isPrivacyMode) {
+                        const diffPct = ((refLatestCoinPrice - t.price) / t.price) * 100;
+                        const diffSign = diffPct >= 0 ? '+' : '';
+                        str += ` (距現價 ${diffSign}${diffPct.toFixed(1)}%)`;
+                    }
                     if (tradeDetails[closestIdx]) {
                         tradeDetails[closestIdx] += `\n${str}`;
                     } else {
                         tradeDetails[closestIdx] = str;
                     }
-                    
                 }
             });
 
             datasets.push({
-                type: 'line', label: '買入紀錄', data: [], pointBackgroundColor: '#3fb950', pointBorderColor: '#3fb950'
+                type: 'line', label: '買入紀錄', data: [], pointBackgroundColor: '#3fb950', pointBorderColor: '#3fb950', hidden: hiddenState['買入紀錄'] === true
             });
             datasets.push({
-                type: 'line', label: '賣出紀錄', data: [], pointBackgroundColor: '#ff7b72', pointBorderColor: '#ff7b72'
+                type: 'line', label: '賣出紀錄', data: [], pointBackgroundColor: '#ff7b72', pointBorderColor: '#ff7b72', hidden: hiddenState['賣出紀錄'] === true
             });
+            if (isOverlayActive) {
+                datasets.push({
+                    type: 'line', label: '買賣價標籤', data: [], pointBackgroundColor: coinColor, pointBorderColor: coinColor, hidden: hiddenState['買賣價標籤'] === true
+                });
+            }
+
+            let yPriceMinSuggested = undefined;
+            let yPriceMaxSuggested = undefined;
+            if (isOverlayActive) {
+                const rangeVals = [];
+                if (Array.isArray(alignedCoinPrices)) {
+                    alignedCoinPrices.forEach(v => { if (typeof v === 'number' && !isNaN(v)) rangeVals.push(v); });
+                }
+                if (!isPrivacyMode && overlayHoldings && overlayHoldings.qty > 0.000001 && overlayHoldings.avgCost > 0) {
+                    rangeVals.push(overlayHoldings.avgCost);
+                }
+                scatterTrades.forEach(t => {
+                    const p = parseFloat(t.price);
+                    if (!isNaN(p) && p > 0) rangeVals.push(p);
+                });
+                if (rangeVals.length > 0) {
+                    const pMin = Math.min(...rangeVals);
+                    const pMax = Math.max(...rangeVals);
+                    const margin = Math.max((pMax - pMin) * 0.12, pMax * 0.03);
+                    yPriceMinSuggested = Math.max(0, pMin - margin);
+                    yPriceMaxSuggested = pMax + margin;
+                }
+            }
 
             const tradeMarkersPlugin = {
                 id: 'tradeMarkersPlugin',
@@ -5427,10 +6128,109 @@
                     const totalIdx = labels.findIndex(l => l && l.includes('總資產'));
                     const buyIdx = labels.findIndex(l => l === '買入紀錄');
                     const sellIdx = labels.findIndex(l => l === '賣出紀錄');
-                    
+                    const priceLabelIdx = labels.findIndex(l => l === '買賣價標籤');
+                    const coinLineIdx = chart.data.datasets.findIndex(d => d.isCoinPrice);
+
                     const isTotalVisible = totalIdx !== -1 && chart.isDatasetVisible(totalIdx);
                     const isBuyVisible = buyIdx !== -1 && chart.isDatasetVisible(buyIdx);
                     const isSellVisible = sellIdx !== -1 && chart.isDatasetVisible(sellIdx);
+                    const showPriceLabels = isOverlayActive && priceLabelIdx !== -1 && chart.isDatasetVisible(priceLabelIdx) && !isPrivacyMode;
+
+                    if (isOverlayActive && chart.scales.yPrice) {
+                        const isCoinLineVisible = coinLineIdx === -1 || chart.isDatasetVisible(coinLineIdx);
+                        if (!isCoinLineVisible && !isBuyVisible && !isSellVisible) return;
+
+                        const xScale = chart.scales.x;
+                        const yPriceScale = chart.scales.yPrice;
+                        const area = chart.chartArea;
+                        const buyColor = currentTheme === 'solarized-light' ? '#16a34a' : '#3fb950';
+                        const sellColor = currentTheme === 'solarized-light' ? '#dc2626' : '#ff7b72';
+                        const cardBg = currentTheme === 'solarized-light' ? '#eee8d5' : '#161b22';
+
+                        const placedBoxes = [];
+                        const orderedTrades = [...scatterTrades]
+                            .map(t => ({ t, ts: parseTrendTimestamp(t.date) }))
+                            .filter(item => !isNaN(item.ts))
+                            .sort((a, b) => a.ts - b.ts);
+
+                        orderedTrades.forEach(({ t, ts }) => {
+                            if (t.type === 'buy' && !isBuyVisible) return;
+                            if (t.type === 'sell' && !isSellVisible) return;
+
+                            const clampedTs = (xMin !== undefined && xMax !== undefined)
+                                ? Math.max(xMin, Math.min(xMax, ts))
+                                : ts;
+                            const px = xScale.getPixelForValue(clampedTs);
+                            const py = yPriceScale.getPixelForValue(t.price);
+                            if (isNaN(px) || isNaN(py)) return;
+                            if (py < area.top - 10 || py > area.bottom + 10) return;
+
+                            const isBuy = t.type === 'buy';
+                            const color = isBuy ? buyColor : sellColor;
+
+                            ctx.save();
+                            ctx.beginPath();
+                            ctx.arc(px, py, 10, 0, Math.PI * 2);
+                            ctx.fillStyle = isBuy ? 'rgba(63, 185, 80, 0.22)' : 'rgba(255, 123, 114, 0.22)';
+                            ctx.fill();
+
+                            const r = 6.5;
+                            ctx.beginPath();
+                            if (isBuy) {
+                                ctx.moveTo(px, py - r);
+                                ctx.lineTo(px + r, py + r - 1);
+                                ctx.lineTo(px - r, py + r - 1);
+                            } else {
+                                ctx.moveTo(px, py + r);
+                                ctx.lineTo(px + r, py - r + 1);
+                                ctx.lineTo(px - r, py - r + 1);
+                            }
+                            ctx.closePath();
+                            ctx.fillStyle = color;
+                            ctx.fill();
+                            ctx.lineWidth = 1.5;
+                            ctx.strokeStyle = cardBg;
+                            ctx.stroke();
+
+                            if (showPriceLabels) {
+                                const compactPrice = t.price >= 1000
+                                    ? '$' + (t.price / 1000).toFixed(1) + 'k'
+                                    : formatPrice(t.price, coinPrecision, 'USD');
+                                const tag = (isBuy ? '買 ' : '賣 ') + compactPrice;
+                                ctx.font = 'bold 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+                                const textW = ctx.measureText(tag).width;
+                                const textH = 13;
+                                let drawBelow = isBuy ? (py + 22 <= area.bottom) : (py - 22 < area.top);
+                                let textY = drawBelow ? py + 11 : py - 11;
+
+                                ctx.textAlign = 'center';
+                                let textX = px;
+                                if (px - textW / 2 < area.left + 2) {
+                                    ctx.textAlign = 'left';
+                                    textX = px - 2;
+                                } else if (px + textW / 2 > area.right - 2) {
+                                    ctx.textAlign = 'right';
+                                    textX = px + 2;
+                                }
+
+                                const boxLeft = ctx.textAlign === 'left' ? textX : (ctx.textAlign === 'right' ? textX - textW : textX - textW / 2);
+                                const boxTop = drawBelow ? textY : textY - textH;
+                                const box = { left: boxLeft - 4, right: boxLeft + textW + 4, top: boxTop - 2, bottom: boxTop + textH + 2 };
+
+                                const overlaps = placedBoxes.some(b =>
+                                    !(box.right < b.left || box.left > b.right || box.bottom < b.top || box.top > b.bottom)
+                                );
+                                if (!overlaps) {
+                                    placedBoxes.push(box);
+                                    ctx.textBaseline = drawBelow ? 'top' : 'bottom';
+                                    ctx.fillStyle = color;
+                                    ctx.fillText(tag, textX, textY);
+                                }
+                            }
+                            ctx.restore();
+                        });
+                        return;
+                    }
 
                     scatterTrades.forEach(t => {
                         if (t.type === 'buy' && !isBuyVisible) return;
@@ -5439,7 +6239,7 @@
                         let closestIdx = t._closestIdx;
                         if (closestIdx >= 0) {
                             let targetIdx = -1;
-                            if (currentTab === 'all') {
+                            if (reqTab === 'all') {
                                 if (isTotalVisible) {
                                     targetIdx = totalIdx;
                                 } else {
@@ -5482,10 +6282,66 @@
                 }
             };
 
+            const gridColor = currentTheme === 'solarized-light' ? '#d5ccb6' : '#30363d';
+            const tickColor = currentTheme === 'solarized-light' ? '#657b83' : '#8b949e';
+
+            const scalesConfig = {
+                x: { 
+                    type: 'linear',
+                    min: xMin,
+                    max: xMax,
+                    grid: { color: gridColor }, 
+                    ticks: { 
+                        color: tickColor, 
+                        maxTicksLimit: 7,
+                        callback: function(val) {
+                            const d = new Date(Number(val));
+                            if (isNaN(d.getTime())) return '';
+                            const m = d.getMonth() + 1;
+                            const day = d.getDate();
+                            if (xSpanDays <= 7) {
+                                return `${m}/${day} ${d.getHours().toString().padStart(2, '0')}:00`;
+                            }
+                            if (spansMultipleYears) {
+                                return `${d.getFullYear()}/${m}/${day}`;
+                            }
+                            return `${m}/${day}`;
+                        }
+                    } 
+                },
+                y: { 
+                    position: 'left',
+                    stacked: reqTab === 'all', 
+                    grid: { color: gridColor }, 
+                    ticks: { 
+                        color: tickColor,
+                        callback: function(val) {
+                            if (isPrivacyMode) return '****';
+                            return val.toLocaleString();
+                        }
+                    } 
+                }
+            };
+
+            if (isOverlayActive) {
+                scalesConfig.yPrice = {
+                    position: 'right',
+                    suggestedMin: yPriceMinSuggested,
+                    suggestedMax: yPriceMaxSuggested,
+                    grid: { drawOnChartArea: false },
+                    ticks: {
+                        color: coinColor,
+                        callback: function(val) {
+                            if (val >= 1000) return '$' + (val / 1000).toFixed(1) + 'k';
+                            return formatPrice(val, coinPrecision, 'USD');
+                        }
+                    }
+                };
+            }
+
             trendChartInstance = new Chart(ctx, {
                 type: 'line',
                 data: {
-                    labels: labels,
                     datasets: datasets
                 },
                 plugins: [tradeMarkersPlugin],
@@ -5493,7 +6349,8 @@
                     responsive: true,
                     maintainAspectRatio: false,
                     interaction: {
-                        mode: 'index',
+                        mode: 'nearest',
+                        axis: 'x',
                         intersect: false,
                     },
                     plugins: { 
@@ -5507,18 +6364,38 @@
                             borderColor: currentTheme === 'solarized-light' ? '#d5ccb6' : '#30363d',
                             borderWidth: 1,
                             filter: function(tooltipItem) {
-                                return tooltipItem.dataset.label !== '買入紀錄' && tooltipItem.dataset.label !== '賣出紀錄';
+                                const lbl = tooltipItem.dataset.label;
+                                return lbl !== '買入紀錄' && lbl !== '賣出紀錄' && lbl !== '買賣價標籤';
                             },
                             callbacks: { 
+                                title: function(items) {
+                                    if (!items || items.length === 0) return '';
+                                    const ts = items[0].parsed ? items[0].parsed.x : NaN;
+                                    const snap = sortedSnaps[items[0].dataIndex];
+                                    const d = new Date(!isNaN(ts) ? ts : (snap ? parseTrendTimestamp(snap.date) : NaN));
+                                    if (isNaN(d.getTime())) return '';
+                                    const y = d.getFullYear();
+                                    const m = d.getMonth() + 1;
+                                    const day = d.getDate();
+                                    if (snap && snap._isBackfill) return `${y}/${m}/${day}`;
+                                    return `${y}/${m}/${day} ${d.getHours().toString().padStart(2, '0')}:00`;
+                                },
                                 label: function(c) { 
+                                    if (c.dataset.isCoinPrice) {
+                                        return ` ${c.dataset.label}: ${formatPrice(c.parsed.y, coinPrecision, 'USD')}`;
+                                    }
+                                    if (c.dataset.isAvgCost) {
+                                        return ` ${c.dataset.label}: ${formatMoney(c.parsed.y, coinPrecision, 'USD')}`;
+                                    }
                                     return ` ${c.dataset.label}: ${formatMoney(c.parsed.y, 2, chartCurrency)}`;
                                 },
                                 afterBody: function(items) {
                                     if (!items || items.length === 0) return '';
                                     let currentTotal = 0;
-                                    let isAllTab = currentTab === 'all';
+                                    let isAllTab = reqTab === 'all';
                                     
                                     items.forEach(i => {
+                                        if (i.dataset.yAxisID === 'yPrice') return;
                                         if (!isAllTab) {
                                             if (!i.dataset.label.includes("本金")) currentTotal += i.parsed.y;
                                         } else {
@@ -5526,7 +6403,7 @@
                                         }
                                     });
                                     
-                                    if (currentTotal === 0 && items.length > 0) {
+                                    if (currentTotal === 0 && items.length > 0 && items[0].dataset.yAxisID !== 'yPrice') {
                                         currentTotal = items[0].parsed.y; 
                                     }
                                     
@@ -5535,10 +6412,13 @@
                                     if (index > 0) {
                                         prevTotal = 0;
                                         items.forEach(i => {
+                                            if (i.dataset.yAxisID === 'yPrice') return;
+                                            const prevPt = i.dataset.data[index - 1];
+                                            const prevVal = (prevPt && typeof prevPt === 'object') ? (prevPt.y || 0) : (prevPt || 0);
                                             if (!isAllTab) {
-                                                if (!i.dataset.label.includes("本金")) prevTotal += i.dataset.data[index - 1];
+                                                if (!i.dataset.label.includes("本金")) prevTotal += prevVal;
                                             } else {
-                                                if (i.dataset.stack === 'Stack 0') prevTotal += i.dataset.data[index - 1];
+                                                if (i.dataset.stack === 'Stack 0') prevTotal += prevVal;
                                             }
                                         });
                                     }
@@ -5560,13 +6440,13 @@
                                         let assetKey = chartCurrency === 'USD' ? 'total_usd' : 'total_twd';
                                         let costKey = chartCurrency === 'USD' ? 'hist_cost_usd' : 'hist_cost_twd';
                                         
-                                        if (currentTab === 'crypto') {
+                                        if (reqTab === 'crypto') {
                                             assetKey = chartCurrency === 'USD' ? 'crypto_usd' : 'crypto_twd';
                                             costKey = chartCurrency === 'USD' ? 'hist_cost_crypto_usd' : 'hist_cost_crypto_twd';
-                                        } else if (currentTab === 'tw_stock') {
+                                        } else if (reqTab === 'tw_stock') {
                                             assetKey = chartCurrency === 'USD' ? 'tw_stock_usd' : 'tw_stock_twd';
                                             costKey = chartCurrency === 'USD' ? 'hist_cost_tw_stock_usd' : 'hist_cost_tw_stock_twd';
-                                        } else if (currentTab === 'us_stock') {
+                                        } else if (reqTab === 'us_stock') {
                                             assetKey = chartCurrency === 'USD' ? 'us_stock_usd' : 'us_stock_twd';
                                             costKey = chartCurrency === 'USD' ? 'hist_cost_us_stock_usd' : 'hist_cost_us_stock_twd';
                                         }
@@ -5578,15 +6458,16 @@
                                         footerStr += `\n------------------\n🏆 歷史總獲利: ${roiSign}${formatMoney(allTimeProfit, 2, chartCurrency)} (${isPrivacyMode ? '***%' : roiSign + allTimeRoi.toFixed(2) + '%'})`;
                                     }
                                     
-                                    let hoverIdx = items[0].dataIndex;
-                                    let searchRadius = 3; 
-                                    if (sortedSnaps.length > 3000) searchRadius = 15;
-                                    else if (sortedSnaps.length > 1000) searchRadius = 8;
-                                    
+                                    const hoverTs = items[0].parsed ? items[0].parsed.x : NaN;
+                                    const windowMs = (xMin !== undefined && xMax !== undefined)
+                                        ? Math.max((xMax - xMin) * 0.015, 12 * 3600000)
+                                        : (24 * 3600000);
                                     let nearby = [];
-                                    for (let i = Math.max(0, hoverIdx - searchRadius); i <= Math.min(tradeDetails.length - 1, hoverIdx + searchRadius); i++) {
-                                        if (tradeDetails[i]) {
-                                            nearby.push(tradeDetails[i]);
+                                    if (!isNaN(hoverTs)) {
+                                        for (let i = 0; i < tradeDetails.length; i++) {
+                                            if (tradeDetails[i] && Math.abs(snapTimestamps[i] - hoverTs) <= windowMs) {
+                                                nearby.push(tradeDetails[i]);
+                                            }
                                         }
                                     }
                                     
@@ -5599,24 +6480,7 @@
                             } 
                         } 
                     },
-                    scales: {
-                        x: { 
-                            stacked: currentTab === 'all', 
-                            grid: { color: currentTheme === 'solarized-light' ? '#d5ccb6' : '#30363d' }, 
-                            ticks: { color: currentTheme === 'solarized-light' ? '#657b83' : '#8b949e', maxTicksLimit: 7 } 
-                        },
-                        y: { 
-                            stacked: currentTab === 'all', 
-                            grid: { color: currentTheme === 'solarized-light' ? '#d5ccb6' : '#30363d' }, 
-                            ticks: { 
-                                color: currentTheme === 'solarized-light' ? '#657b83' : '#8b949e',
-                                callback: function(val) {
-                                    if (isPrivacyMode) return '****';
-                                    return val.toLocaleString();
-                                }
-                            } 
-                        }
-                    }
+                    scales: scalesConfig
                 }
             });
             
@@ -5814,6 +6678,12 @@
                         let shapeHtml = `<span style="display:inline-block; width:10px; height:10px; background:${color}; border-radius:50%;"></span>`;
                         if (ds.label && ds.label.includes('賣出')) {
                             shapeHtml = `<span style="display:inline-block; width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 10px solid ${color};"></span>`;
+                        } else if (ds.label && ds.label.includes('買入')) {
+                            shapeHtml = `<span style="display:inline-block; width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 10px solid ${color};"></span>`;
+                        } else if (ds.label === '持倉均價線') {
+                            shapeHtml = `<span style="display:inline-block; width:12px; border-top: 2px dashed ${color};"></span>`;
+                        } else if (ds.label === '買賣價標籤') {
+                            shapeHtml = `<span style="font-size:11px; font-weight:bold; color:${color};">#</span>`;
                         }
 
                         groupHtml += `
@@ -5834,7 +6704,10 @@
                 html += renderGroup('交易點位', ['買入紀錄', '賣出紀錄']);
             } else {
                 html += renderGroup('主圖層', ['走勢', '累積投入本金']);
-                html += renderGroup('交易點位', ['買入紀錄', '賣出紀錄']);
+                if (currentTab === 'crypto') {
+                    html += renderGroup('幣價圖層', ['幣價 (USD)', '持倉均價線']);
+                }
+                html += renderGroup('交易點位', ['買入紀錄', '賣出紀錄', '買賣價標籤']);
             }
             
             container.innerHTML = html;
@@ -5846,7 +6719,7 @@
             const dsLabel = ci.data.datasets[datasetIndex].label || '';
             const isTotalAsset = dsLabel.includes('總資產');
             const componentLabels = ['現金', '台股', '美股', '加密貨幣'];
-            const isComponent = componentLabels.some(l => dsLabel.includes(l));
+            const isComponent = currentTab === 'all' && componentLabels.some(l => dsLabel.includes(l));
             
             const isCurrentlyVisible = ci.isDatasetVisible(datasetIndex);
             
@@ -5857,28 +6730,30 @@
                 ci.show(datasetIndex);
             }
             
-            // Apply mutually exclusive logic if switching to visible
-            if (!isCurrentlyVisible) {
-                if (isTotalAsset) {
+            // Apply mutually exclusive logic if switching to visible on 'all' tab
+            if (currentTab === 'all') {
+                if (!isCurrentlyVisible) {
+                    if (isTotalAsset) {
+                        ci.data.datasets.forEach((ds, idx) => {
+                            if (componentLabels.some(l => ds.label && ds.label.includes(l))) {
+                                ci.hide(idx);
+                            }
+                        });
+                    } else if (isComponent) {
+                        ci.data.datasets.forEach((ds, idx) => {
+                            if (ds.label && ds.label.includes('總資產')) {
+                                ci.hide(idx);
+                            }
+                        });
+                    }
+                } else if (isCurrentlyVisible && isTotalAsset) {
+                    // If turning off Total Assets, turn on components
                     ci.data.datasets.forEach((ds, idx) => {
                         if (componentLabels.some(l => ds.label && ds.label.includes(l))) {
-                            ci.hide(idx);
-                        }
-                    });
-                } else if (isComponent) {
-                    ci.data.datasets.forEach((ds, idx) => {
-                        if (ds.label && ds.label.includes('總資產')) {
-                            ci.hide(idx);
+                            ci.show(idx);
                         }
                     });
                 }
-            } else if (isCurrentlyVisible && isTotalAsset) {
-                // If turning off Total Assets, turn on components
-                ci.data.datasets.forEach((ds, idx) => {
-                    if (componentLabels.some(l => ds.label && ds.label.includes(l))) {
-                        ci.show(idx);
-                    }
-                });
             }
             
             ci.update();
